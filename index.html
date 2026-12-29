@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>おもちふくらみくん</title>
+<meta name="description" content="おもちは、なぜふくらむ？ 焼き方・火力・厚さ・切りこみを変えて焼いて、水蒸気のひみつを確かめよう。">
+<style>
+:root{--bg:#d5e0c6;--panel:#f6f9f1;--ink:#26301f;--soft:#55634a;--line:#a9b99a;--coal:#2b2926;--red:#b93c14;--blue:#1f6286}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Maru Gothic ProN","Zen Maru Gothic",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65}
+main{max-width:760px;margin:0 auto;padding:14px}
+h1{text-align:center;margin:6px 0 0;font-size:1.7rem}
+.sub{text-align:center;word-break:keep-all;text-wrap:balance;margin:0 0 12px;color:var(--soft)}
+section{background:var(--panel);border-radius:16px;padding:14px;margin:12px 0}
+h2{margin:0 0 8px;font-size:1.15rem}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:is(button,input):focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row>b{flex:0 0 4.6em;font-size:.95rem}
+.b{border:2px solid var(--line);background:transparent;border-radius:10px;padding:6px 13px;min-height:44px}
+.b[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:bold}
+.b:disabled{opacity:.5;cursor:default}
+.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:bold}
+canvas{display:block;width:100%}
+#cv{height:330px;border-radius:12px;background:var(--coal)}
+#gr{height:190px;margin-top:8px}
+#bag{height:230px}
+.msg{font-weight:bold;margin:8px 0;min-height:3.3em}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 0;text-align:center}
+.nums span{font-size:.8rem;color:var(--soft)}
+.nums b{display:block;font-size:1.15rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.sl{display:grid;grid-template-columns:3em 1fr 4em;gap:8px;align-items:center}
+.sl output{text-align:right;font-weight:bold;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:40px;margin:0;accent-color:var(--red)}
+.mini{font-size:.87rem;color:var(--soft);margin:6px 0}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9rem}
+th,td{border-bottom:1px solid var(--line);padding:5px 6px 5px 0;text-align:left;white-space:nowrap}
+th{font-size:.82rem;font-weight:normal;color:var(--soft)}
+dl{margin:0}dt{font-weight:bold;color:var(--red)}dd{margin:0 0 6px}
+ol,ul{margin:6px 0;padding-left:1.4em}
+.warn{border:2px solid var(--red)}
+footer{text-align:center;font-size:.85rem;color:var(--soft);margin:18px 0 8px}
+@media(max-width:520px){h1{font-size:1.45rem}#cv{height:290px}.row>b{flex-basis:100%;margin-bottom:-6px}.nums{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>おもちふくらみくん</h1>
+<p class="sub">おもちは、<wbr>なぜふくらむ？</p>
+
+<section aria-label="おもちを焼く">
+  <canvas id="cv" role="img" aria-label="焼いているおもち"></canvas>
+  <div class="nums">
+    <span>時間<b id="nT"></b></span><span>まん中の温度<b id="nC"></b></span><span>ふくらみ<b id="nV"></b></span><span>焼き色<b id="nB"></b></span>
+  </div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <div class="row">
+    <button class="b go" id="play"></button>
+    <button class="b" id="out">取り出す</button>
+    <button class="b" id="reset">新しいおもち</button>
+    <button class="b" id="cut" aria-pressed="false">中を見る</button>
+  </div>
+  <div id="opts"></div>
+  <canvas id="gr" role="img" aria-label="まん中の温度とふくらみのグラフ"></canvas>
+</section>
+
+<section>
+  <h2>ふくらみの主役はだれ？</h2>
+  <p>10mLの空気を入れた袋が2つ。右の袋にだけ、水を0.1g（2てきくらい）入れました。95℃にすると、右の袋の大きさは？</p>
+  <div class="row" id="pre"></div>
+  <p class="msg" id="pm" aria-live="polite"></p>
+  <div id="bagbox" hidden>
+    <canvas id="bag" role="img" aria-label="2つの袋の大きさくらべ"></canvas>
+    <div class="sl"><label for="T">温度</label><input type="range" id="T" min="20" max="100" step="1" value="20"><output id="To"></output></div>
+    <p class="mini" id="bn" aria-live="polite"></p>
+  </div>
+</section>
+
+<section>
+  <h2>条件をそろえてくらべる</h2>
+  <dl>
+    <dt>変える</dt><dd>1つだけ選ぶ（焼き方・火力・厚さ・切りこみのどれか）</dd>
+    <dt>同じにする</dt><dd>のこりの全部</dd>
+    <dt>測る</dt><dd>ふくらみ始めた時間、いちばんふくらんだときの大きさ</dd>
+  </dl>
+  <p class="mini">「取り出す」を押すと、ここに記録されます。</p>
+  <div class="wrap" id="tbl"></div>
+  <div class="row"><button class="b go" id="copy">記録表をコピー</button><button class="b" id="clr">記録を消す</button><span id="cMsg" aria-live="polite"></span></div>
+</section>
+
+<section>
+  <h2>おもちの中で起きていること</h2>
+  <ol>
+    <li><b>やわらかくなる。</b>かたいもちのでんぷんは、水といっしょにあたためると、やわらかく、よくのびるようになります。</li>
+    <li><b>水が水蒸気になる。</b>切りもちは、重さの4割くらいが水です。水が水蒸気になると、体積は約1700倍（100℃・1気圧）になります。</li>
+    <li><b>とじこめる。</b>のびるもちが風船のように水蒸気をつつみます。外がわはかわいてかたくなるので、弱いところからぷくっと出ます。</li>
+    <li><b>冷めるとしぼむ。</b>水蒸気が水にもどって、体積がぐんと小さくなるからです。</li>
+  </ol>
+</section>
+
+<section>
+  <h2>本物で確かめるなら</h2>
+  <ul>
+    <li>同じ切りもちを2つ用意し、1つだけ十字の切りこみを入れて、いっしょに焼く。</li>
+    <li>ものさしを横に置き、30秒ごとに真横から写真をとる。</li>
+    <li>取り出したあとも1分ごとにとると、しぼむようすもわかる。</li>
+  </ul>
+  <p class="mini">切りこみと焼くのは、大人といっしょに。そばをはなれないでください。</p>
+</section>
+
+<section class="warn">
+  <h2>食べるときに気をつけて</h2>
+  <p>おもちは、のどにつまることがあります。小さく切って、よくかんで、お茶や汁物でのどをうるおしてから。小さな子やお年寄りが食べるときは、そばで見守ってください。焼きたては中の蒸気が熱いので、やけどにも注意。</p>
+</section>
+
+<section>
+  <h2>このアプリの計算</h2>
+  <p class="mini">もちの厚みの方向に熱が伝わるようすと、1気圧での水蒸気の量を計算し、そこからふくらみを決めています。もちの中の小さなあわの量、破れる大きさ、焼き色は、それらしく見えるように決めた値です。時間も本物の目安にはなりません。火かげんは目で見て決めてください。</p>
+</section>
+<footer>© 2026 理科室にいるけど</footer>
+</main>
+<script>
+/*SIM*/
+const N=11,ALPHA=1.9e-7,KC=.6;
+// 水の飽和水蒸気圧（mmHg、Antoineの式）
+const psat=T=>10**(8.07131-1730.63/(233.426+T));
+// 20℃で体積1だった空気が、水といっしょにT℃になったときの体積（1気圧）
+const wet=T=>(T+273.15)/293.15/(1-Math.min(.985,psat(T)/760));
+const WAY={
+ toast:{n:"トースター",sp:20,pow:{"弱":[190,42],"中":[230,46],"強":[280,50]}},
+ range:{n:"電子レンジ",sp:6,pow:{"200W":100,"500W":250,"600W":300}},
+ boil:{n:"ゆでる",sp:20,pow:{"ふっとう":1}}
+};
+const fresh=o=>({...o,T:Array(N).fill(20),dry:0,crust:0,skin:20,brown:0,gel:Array(N).fill(0),V:1,max:1,maxC:20,t:0,start:null,burst:false,out:false,tOut:null,log:[[0,20,1]]});
+function step(m,dt){
+  const L=m.th/1000,dx=L/(N-1),W=WAY[m.way],p=W.pow[m.pow],n=[...m.T];
+  let Ta=20,h=14,q=0;
+  if(!m.out){
+    if(m.way==="toast")[Ta,h]=p;
+    if(m.way==="boil"){Ta=100;h=600}
+    if(m.way==="range"){Ta=30;h=10;q=p/(50*m.th/15*2.8)}
+  }
+  for(let i=0;i<N;i++){
+    const T=m.T[i],e=i===0||i===N-1;
+    let d=e?2*ALPHA/dx/dx*(m.T[i?N-2:1]-T)+2*ALPHA/dx/KC*h*(Ta-T):ALPHA/dx/dx*(m.T[i-1]-2*T+m.T[i+1]);
+    let v=T+(d+q)*dt;
+    if(v>99.6){ // 水があるうちは、熱は蒸発に使われる
+      if(e&&m.way==="toast"&&!m.out){const x=v-99.6;if(m.dry<1){m.dry=Math.min(1,m.dry+x/220);v=99.6+x*m.dry}}
+      else if(!e)v=99.6;
+      else if(m.way!=="toast")v=99.6;
+    }
+    n[i]=v;
+    if(v>62)m.gel[i]=Math.min(1,m.gel[i]+(v-62)/20*dt/12);
+  }
+  m.T=n;m.t+=dt;
+  // かわいた皮はうすくて熱を通しにくいので、表面だけ熱くなる
+  if(m.dry>=1&&!m.out)m.crust=Math.min(1.3,m.crust+dt/130);
+  const Bi=h*m.crust/1000/.1;m.skin=n[0]+(m.out?0:Bi/(1+Bi)*(Ta-n[0]));
+  const S=m.skin;if(S>125)m.brown+=Math.pow((S-125)/40,2)*dt/110;
+  const crust=m.dry,hold=m.way==="boil"?.1:m.way==="range"?.75:.35+.65*crust;
+  let g=0,G=0;for(let i=0;i<N;i++){g+=(Math.min(40,wet(Math.min(n[i],99.5)))-1)*m.gel[i];G+=m.gel[i]}
+  g/=N;G/=N;
+  let tg=1+.06*hold*g;
+  if(m.slit)tg=1+(tg-1)*.7;
+  if(m.burst)tg=1+(tg-1)*.55;
+  m.V+=(tg-m.V)*Math.min(1,dt/(m.out?14:9));
+  if(!m.burst&&!m.slit&&m.V>2.75&&!m.out)m.burst=true;
+  m.max=Math.max(m.max,m.V);m.soft=G;m.core=n[(N-1)/2];m.maxC=Math.max(m.maxC,m.core);
+  if(m.start===null&&m.V>=1.1)m.start=m.t;
+}
+function advance(m,s){const dt=Math.min(.25,(m.th/1000/(N-1))**2/ALPHA*.12);while(s>1e-9){const d=Math.min(dt,s);step(m,d);s-=d}}
+const color=b=>b<.06?"白いまま":b<.3?"うっすら":b<.9?"きつね色":b<1.6?"こい茶色":"こげた";
+/*END*/
+const $=id=>document.getElementById(id);
+const clock=s=>`${Math.floor(s/60)}分${String(Math.floor(s%60)).padStart(2,"0")}秒`;
+let o={way:"toast",pow:"中",th:15,slit:false},m,on=false,inside=false,last=0,steam=[],lastLog=0;
+const OPT=[["way","焼き方",()=>Object.entries(WAY).map(([k,w])=>[k,w.n])],["pow","火力",()=>Object.keys(WAY[o.way].pow).map(k=>[k,k])],["th","厚さ",()=>[[8,"うすい 8mm"],[15,"ふつう 15mm"],[22,"あつい 22mm"]]],["slit","切りこみ",()=>[[false,"なし"],[true,"十字"]]]];
+function drawOpts(){
+  $("opts").innerHTML="";
+  for(const[k,l,f]of OPT){const r=document.createElement("div");r.className="row";r.setAttribute("role","group");r.setAttribute("aria-label",l);r.innerHTML=`<b>${l}</b>`;
+    for(const[v,t]of f()){const b=document.createElement("button");b.className="b";b.textContent=t;b.setAttribute("aria-pressed",o[k]===v);b.disabled=m.t>0;
+      b.onclick=()=>{o[k]=v;if(k==="way")o.pow=v==="toast"?"中":v==="range"?"500W":"ふっとう";renew();[...$("opts").querySelectorAll("button")].find(x=>x.textContent===t)?.focus()};r.append(b)}
+    $("opts").append(r)}
+}
+function renew(){m=fresh(o);m.core=20;m.soft=0;on=false;steam=[];lastLog=0;drawOpts();ui();paint();graph()}
+function talk(){
+  if(m.out)return m.verdict+(m.V<1+(m.vOut-1)*.6&&m.vOut>1.15?" 冷めて、しぼんできたよ。水蒸気が水にもどったんだ。":"");
+  if(!m.t)return"かたくて冷たいおもちです。条件を選んで、焼いてみよう。";
+  if(m.brown>=1.6)return"こげてきた！ はやく取り出して！";
+  if(m.burst)return"ぷしゅーっ！ ふくらみすぎて破れた。水蒸気がにげた！";
+  if(m.V>1.7)return"ぷくーっ！ 中の水蒸気が、のびるおもちを押し広げている。";
+  if(m.start!==null)return"ふくらんできた。100℃に近づくと、水蒸気が急にふえるよ。";
+  if(m.way==="boil"&&m.core>90)return"とろとろ。外の皮がかわかないので、水蒸気をためにくい。";
+  if(m.soft>.4)return"やわらかくなってきた。のびるおもちは、風船の役目をする。";
+  if(m.core>40)return"外からじわじわ、熱が中へ伝わっている。";
+  return"まだかたい。まん中はつめたいまま。";
+}
+function verdict(){
+  if(m.brown>=1.6)return"こげちゃった。火力か時間を見直そう。";
+  if(m.soft<.6)return"まん中がまだかたい。もう少し長く焼こう。";
+  if(m.way==="boil")return"とろとろのおもち。やわらかいけれど、ほとんどふくらまない。";
+  if(m.way==="range")return m.max>1.5?"大きくふくらんだ！ 焼き色はつかず、かわいた皮がないのでくずれやすい。":"やわらかくなった。もう少しでふくらみそうだった。";
+  if(m.brown>=.3&&m.brown<.9&&m.max>1.5)return"おみごと！ 外はきつね色、中はふっくら。";
+  if(m.brown>=.9)return"こうばしい、しっかり焼き。";
+  return"やわらかいおもち。もう少し焼くと、きつね色になりそう。";
+}
+function ui(){
+  $("nT").textContent=clock(m.t);$("nC").textContent=Math.round(m.core)+"℃";$("nV").textContent=m.V.toFixed(1)+"倍";$("nB").textContent=color(m.brown);
+  const s=talk();if($("msg").textContent!==s)$("msg").textContent=s;
+  $("play").textContent=on?"とめる":m.t?"つづける":m.way==="boil"?"ゆでる":m.way==="range"?"あたためる":"焼く";
+  $("play").disabled=m.out;$("out").disabled=m.out||!m.t;$("reset").disabled=!m.t;
+}
+$("play").onclick=()=>{on=!on;last=0;ui();if(m.t===0)drawOpts();if(on)requestAnimationFrame(loop)};
+$("reset").onclick=renew;
+$("cut").onclick=()=>{inside=!inside;$("cut").setAttribute("aria-pressed",inside);paint()};
+$("out").onclick=()=>{m.verdict=verdict();m.out=true;m.tOut=m.t;m.vOut=m.V;
+  rec.push({w:WAY[m.way].n,p:m.pow,th:m.th,s:m.slit?"十字":"なし",t:clock(m.t),st:m.start===null?"—":clock(m.start),v:m.max.toFixed(1)+"倍",c:Math.round(m.maxC)+"℃",b:color(m.brown)});
+  if(rec.length>20)rec.shift();save();table();
+  if(!on){on=true;last=0;requestAnimationFrame(loop)}ui()};
+function loop(now){
+  if(!on)return;
+  const d=last?Math.min(.05,(now-last)/1000):0;last=now;
+  if(d){const was=m.t===0;advance(m,d*(m.out?30:WAY[m.way].sp));if(was)drawOpts();
+    if(m.t-lastLog>=2){m.log.push([m.t,m.core,m.V]);lastLog=m.t}
+    if(m.core>70&&(m.V>1.15||m.way==="boil")&&Math.random()<(m.burst?.5:.15))steam.push({x:(Math.random()-.5)*(m.burst?50:110),y:0,a:.7,r:5+Math.random()*7});
+    steam.forEach(s=>{s.y+=d*60;s.a-=d*.5;s.r+=d*10;s.x+=Math.sin(s.y/14)*.5});steam=steam.filter(s=>s.a>0)}
+  if(m.out&&m.t-m.tOut>600||!m.out&&m.t>1200){on=false;steam=[];if(!m.out){$("out").click();return}}
+  ui();paint();graph();if(on)requestAnimationFrame(loop);
+}
+function fit(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const g=c.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
+const mix=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*Math.max(0,Math.min(1,t))));
+const rgb=(a,al=1)=>`rgba(${a},${al})`;
+const skin=b=>b<.9?mix([250,247,238],[214,150,72],Math.sqrt(b/.9)):b<1.6?mix([214,150,72],[128,74,34],(b-.9)/.7):mix([128,74,34],[45,34,28],(b-1.6)/1.2);
+const heat=T=>T<60?mix([92,150,190],[244,226,180],(T-20)/40):mix([244,226,180],[222,84,36],(T-60)/40);
+function paint(){
+  const[g,w,h]=fit($("cv")),S=Math.min(3,w/125),cx=w/2,H=m.th*S,base=h-72,hot=!m.out&&m.t>0&&on;
+  // 台
+  if(m.out){g.fillStyle="#6f8fa3";g.beginPath();g.ellipse(cx,base+8,W0(S)*.85,13,0,0,7);g.fill();g.fillStyle="#9db7c6";g.beginPath();g.ellipse(cx,base+4,W0(S)*.7,8,0,0,7);g.fill()}
+  else if(m.way==="toast"){
+    const p=hot?{"弱":.45,"中":.75,"強":1}[m.pow]:.08;
+    for(const y of[20,h-32]){g.shadowColor="#ff6a1f";g.shadowBlur=hot?22*p:0;g.fillStyle=rgb(mix([84,70,62],[255,120,40],p));g.beginPath();g.roundRect(w*.1,y,w*.8,9,5);g.fill()}
+    g.shadowBlur=0;g.strokeStyle="#a5a099";g.lineWidth=3;g.beginPath();g.moveTo(w*.06,base+3);g.lineTo(w*.94,base+3);g.stroke();
+    g.lineWidth=2;for(let x=w*.1;x<w*.92;x+=16){g.beginPath();g.moveTo(x,base+3);g.lineTo(x,base+9);g.stroke()}
+  }else if(m.way==="range"){
+    g.fillStyle="#55606a";g.beginPath();g.ellipse(cx,base+10,w*.38,14,0,0,7);g.fill();g.fillStyle="#c9d3da";g.beginPath();g.ellipse(cx,base+5,W0(S)*.8,10,0,0,7);g.fill();
+    if(hot){g.strokeStyle="rgba(250,214,110,.5)";g.lineWidth=2;for(const s of[-1,1])for(let k=0;k<3;k++){g.beginPath();for(let x=0;x<=w*.13;x+=3){const X=cx+s*(w*.47-x),Y=80+k*50+Math.sin(x/5-m.t*2)*6;x?g.lineTo(X,Y):g.moveTo(X,Y)}g.stroke()}}
+  }else{
+    g.fillStyle="#7d8a92";g.beginPath();g.roundRect(w*.08,h*.3,w*.84,h*.7-18,[0,0,24,24]);g.fill();
+    g.fillStyle="#3f7898";g.beginPath();g.roundRect(w*.1,h*.36,w*.8,h*.64-26,[0,0,18,18]);g.fill();
+    if(hot){g.fillStyle="rgba(220,240,250,.55)";for(let i=0;i<22;i++){const x=w*.13+(i*97%100)/100*w*.74,q=(m.t*3+i*37)%(h*.55);g.beginPath();g.arc(x,h-32-q,2+i%4,0,7);g.fill()}}
+  }
+  // もち
+  const W=W0(S),noCrust=m.way!=="toast",sag=noCrust?m.soft*(m.way==="boil"?.2:.14):m.soft*.05;
+  const bw=W*(1+sag),bh=H/(1+sag),x0=cx-bw/2,x1=cx+bw/2,top=base-bh;
+  const dw=bw*(noCrust?.94:m.slit?.84:.9),dh=Math.min(top-34,(m.V-1)*W*H/(.76*dw)),r=Math.min(bh*.35,5+m.soft*14);
+  const shape=()=>{g.beginPath();g.moveTo(x0+r,base);g.quadraticCurveTo(x0,base,x0,base-r);g.lineTo(x0,top+r);g.quadraticCurveTo(x0,top,x0+r,top);
+    const a=cx-dw/2,b=cx+dw/2;
+    if(dh>1){g.lineTo(Math.max(x0+r*.6,a),top);const q=Math.max(x0+r*.6,a),z=Math.min(x1-r*.6,b),k=Math.min(12,dh*.25);g.bezierCurveTo(q-k,top-dh*.62,cx-dw*.34,top-dh,cx-dw*.06,top-dh);g.bezierCurveTo(cx+dw*.3,top-dh,z+k*1.5,top-dh*.7,z,top)}
+    g.lineTo(x1-r,top);g.quadraticCurveTo(x1,top,x1,top+r);g.lineTo(x1,base-r);g.quadraticCurveTo(x1,base,x1-r,base);g.closePath()};
+  const c=skin(m.brown);
+  shape();
+  if(inside){
+    g.save();g.clip();
+    const gr=g.createLinearGradient(0,top-dh,0,base);for(let i=0;i<N;i++)gr.addColorStop(i/(N-1),rgb(heat(Math.min(100,m.T[i]))));
+    g.fillStyle=gr;g.fillRect(x0-20,0,bw+40,h);
+    if(dh>6){g.fillStyle="rgba(255,255,255,.8)";g.beginPath();g.ellipse(cx,top-dh*.42+4,dw*.38,Math.max(2,dh*.44),0,0,7);g.fill()}
+    const n=60,v=Math.max(0,(m.core-60)/40);
+    for(let i=0;i<n;i++){const px=(i*61%100)/100,py=(i*37%89)/89,gas=dh>6&&i<n*.45*Math.min(1,m.V-1);
+      const j=(gas?6:1+v*2),X=(gas?cx+(px-.5)*dw*.68:x0+8+px*(bw-16))+Math.sin(m.t*(gas?1.3:.6)+i)*j,Y=(gas?top-dh*(.12+py*.6):top+4+py*(bh-8))+Math.cos(m.t*(gas?1.1:.7)+i*2)*j;
+      g.fillStyle=gas?"#c23a10":"#1f6286";g.beginPath();g.arc(X,Y,gas?3:2.4,0,7);g.fill()}
+    g.restore();shape();g.strokeStyle=rgb(m.dry>.3?mix(c,[90,50,20],.35):[250,247,238]);g.lineWidth=2+m.dry*4;g.stroke();
+    g.font="13px sans-serif";g.textAlign="left";g.fillStyle="#1f6286";
+    g.fillStyle="rgba(38,48,31,.85)";g.fillRect(8,36,150,46);g.fillStyle="#7cc0e4";g.beginPath();g.arc(20,49,4,0,7);g.fill();g.fillStyle="#ff8a5c";g.beginPath();g.arc(20,69,4,0,7);g.fill();g.fillStyle="#fff";g.fillText("水（もちの中）",30,54);g.fillText("水蒸気",30,74);
+  }else{
+    const gr=g.createLinearGradient(0,top-dh,0,base);gr.addColorStop(0,rgb(c));gr.addColorStop(dh>10?.55:.35,rgb(mix(c,[250,247,238],.75)));gr.addColorStop(.85,rgb(mix(c,[250,247,238],.6)));gr.addColorStop(1,rgb(c));
+    g.fillStyle=gr;g.fill();
+    if(m.slit){g.strokeStyle=m.V>1.1?"#fffdf6":"#b9b2a0";g.lineWidth=2+Math.min(12,(m.V-1)*12);g.lineCap="round";g.beginPath();g.moveTo(cx,top-dh*.97+4);g.lineTo(cx,top-dh*.55+7);g.stroke();g.lineCap="butt"}
+    if(m.burst){g.fillStyle="#fffdf6";g.beginPath();g.ellipse(cx+dw*.3,top-dh*.55,9,14,.5,0,7);g.fill();g.fillStyle="#6b4a30";g.beginPath();g.ellipse(cx+dw*.31,top-dh*.55,3.5,7,.5,0,7);g.fill()}
+    // 顔
+    const fy=base-(bh+dh)*.46,e=m.brown>=1.6?"x":m.burst&&!m.out?"o":m.V>1.5?"^":"." ;g.strokeStyle=g.fillStyle="#3a2c22";g.lineWidth=2.4;g.lineCap="round";
+    for(const s of[-1,1]){const x=cx+s*17;g.beginPath();if(e==="x"){g.moveTo(x-4,fy-4);g.lineTo(x+4,fy+4);g.moveTo(x+4,fy-4);g.lineTo(x-4,fy+4);g.stroke()}else if(e==="^"){g.arc(x,fy+2,5,Math.PI*1.1,Math.PI*1.9);g.stroke()}else{g.arc(x,fy,e==="o"?4:2.8,0,7);g.fill()}
+      if(m.soft>.4&&e!=="x"){g.fillStyle="rgba(232,120,96,.45)";g.beginPath();g.ellipse(cx+s*31,fy+5,6,3.5,0,0,7);g.fill();g.fillStyle="#3a2c22"}}
+    g.beginPath();if(e==="o"){g.arc(cx,fy+6,3.5,0,7);g.fill()}else{g.arc(cx,fy+3,4.5,.2*Math.PI,.8*Math.PI);g.stroke()}g.lineCap="butt";
+  }
+  for(const s of steam){g.fillStyle=`rgba(255,255,255,${s.a*.35})`;g.beginPath();g.arc(cx+s.x,top-dh-s.y,s.r,0,7);g.fill()}
+}
+const W0=S=>60*S;
+function graph(){
+  const[g,w,h]=fit($("gr")),l=38,r=w-38,t=24,b=h-24,X=Math.max(60,m.t),x=s=>l+(r-l)*s/X,yT=v=>b-(b-t)*v/100,yV=v=>b-(b-t)*(v-1)/2.5;
+  g.font="12px sans-serif";g.lineWidth=1;g.textBaseline="middle";
+  for(let v=0;v<=100;v+=25){g.strokeStyle="#cfdac3";g.beginPath();g.moveTo(l,yT(v));g.lineTo(r,yT(v));g.stroke();g.fillStyle="#b93c14";g.textAlign="right";g.fillText(v,l-5,yT(v))}
+  g.fillStyle="#1f6286";g.textAlign="left";for(const v of[1,2,3])g.fillText(v,r+6,yV(v));
+  g.fillStyle="#b93c14";g.fillText("まん中の温度（℃）",2,9);g.fillStyle="#1f6286";g.textAlign="right";g.fillText("ふくらみ（倍）",w-2,9);
+  if(m.tOut!==null){g.setLineDash([4,4]);g.strokeStyle="#55634a";g.beginPath();g.moveTo(x(m.tOut),t);g.lineTo(x(m.tOut),b);g.stroke();g.setLineDash([]);g.fillStyle="#55634a";g.textAlign=x(m.tOut)>w*.6?"right":"left";g.fillText(" 取り出した ",x(m.tOut),b-9)}
+  const P=[...m.log,[m.t,m.core,m.V]];g.lineWidth=3;
+  for(const[i,y,c]of[[1,yT,"#b93c14"],[2,yV,"#1f6286"]]){g.strokeStyle=c;g.beginPath();P.forEach((p,k)=>k?g.lineTo(x(p[0]),y(p[i])):g.moveTo(x(p[0]),y(p[i])));g.stroke()}
+  g.fillStyle="#55634a";g.textAlign="left";g.fillText("0分",l,b+13);g.textAlign="right";g.fillText(clock(X),r,b+13);
+}
+/* ---- 袋くらべ ---- */
+const dryV=T=>10*(T+273.15)/293.15;
+const wetV=T=>{const d=dryV(T),cap=.1/18.015*82.06*(T+273.15),p=psat(T)/760;return d+(p>=1?cap:Math.min(cap,d*p/(1-p)))};
+const PRE=["左とほぼ同じ","左の2倍くらい","左の5倍より大きい"];
+PRE.forEach((t,i)=>{const b=document.createElement("button");b.className="b";b.textContent=t;b.setAttribute("aria-pressed","false");b.onclick=()=>{[...$("pre").children].forEach(x=>x.setAttribute("aria-pressed",x===b));$("bagbox").hidden=false;$("pm").textContent=`予想は「${t}」。温度を動かして確かめよう。`;pre=i;bag()};$("pre").append(b)});
+let pre=-1;
+function bag(){
+  if($("bagbox").hidden)return;
+  const T=+$("T").value,a=dryV(T),b=wetV(T),[g,w,h]=fit($("bag"));$("To").textContent=T+"℃";
+  const k=Math.min(w*.23,h*.40)/Math.cbrt(wetV(100));
+  [[w*.25,a,"空気だけ","#8fb4c6"],[w*.72,b,"空気＋水","#f0a27f"]].forEach(([x,v,n,c],i)=>{
+    const r=Math.cbrt(v)*k,by=h-42;g.fillStyle=c;g.beginPath();g.arc(x,by-r,r,0,7);g.fill();g.strokeStyle="#26301f";g.lineWidth=2;g.stroke();
+    const left=i?Math.max(0,1-(b-a)/(.1/18.015*82.06*(T+273.15))):0;if(left>.01){g.fillStyle="#1f6286";g.beginPath();g.ellipse(x,by-4,r*.45*Math.sqrt(left),4,0,0,7);g.fill()}
+    g.fillStyle="#26301f";g.textAlign="center";g.font="bold 16px sans-serif";g.fillText(`${v<100?v.toFixed(1):Math.round(v)}mL`,x,h-20);g.font="13px sans-serif";g.fillText(n,x,h-3)});
+  $("bn").textContent=T>=100?"100℃で水が全部水蒸気になりました。0.1gの水が、約170mLの水蒸気に。":`右の袋は、左の${(b/a).toFixed(1)}倍。袋は自由にふくらみ、中の圧力は1気圧のままとして計算。`;
+  if(T>=95)$("pm").textContent=(pre===2?"⭕ 予想どおり！ ":`予想は「${PRE[pre]}」。結果は、`)+`95℃で左の${(wetV(95)/dryV(95)).toFixed(1)}倍。空気だけなら、ほんの少ししかふくらみません。主役は水蒸気です。`;
+}
+$("T").oninput=bag;
+/* ---- 記録 ---- */
+const KEY="omochi-fukurami-rec";let rec=[];try{const v=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(v))rec=v}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(rec))}catch{}};
+const HD=["焼き方","火力","厚さ","切りこみ","取り出した時間","ふくらみ始め","最大のふくらみ","まん中の最高温度","焼き色"];
+const cells=r=>[r.w,r.p,r.th+"mm",r.s,r.t,r.st,r.v,r.c,r.b];
+function table(){const e=$("tbl");e.textContent="";$("copy").disabled=$("clr").disabled=!rec.length;if(!rec.length){e.innerHTML='<p class="mini">まだ記録はありません。</p>';return}
+  const t=document.createElement("table");[HD,...rec.map(cells)].forEach((r,i)=>{const tr=t.insertRow();r.forEach(x=>{const c=document.createElement(i?"td":"th");c.textContent=x;tr.append(c)})});e.append(t)}
+$("clr").onclick=()=>{rec=[];save();table();$("cMsg").textContent=""};
+$("copy").onclick=async()=>{const t=[HD,...rec.map(cells)].map(r=>r.join("\t")).join("\n");
+  try{await navigator.clipboard.writeText(t);$("cMsg").textContent="コピーしました"}
+  catch{const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();const ok=document.execCommand("copy");a.remove();$("cMsg").textContent=ok?"コピーしました":"コピーできませんでした"}};
+addEventListener("resize",()=>{paint();graph();bag()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&on){on=false;ui()}});
+renew();table();
+</script>
+</body>
+</html>
